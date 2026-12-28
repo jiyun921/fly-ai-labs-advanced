@@ -1,0 +1,37 @@
+id: A05-L04
+chapter: 5
+title: '오토인코더(서브클래싱): 재구성'
+time_min: 10
+objective: 서브클래싱으로 Dense 오토인코더를 만들어 Fashion-MNIST 를 복원하고 잠재 차원에 따른 오차 변화를 확인한다.
+sources:
+- 심화 교재 Practice 2-1 (p.130-132)
+changes: 교재 코드의 들여쓰기 오류(`self.decoder`, `def call`)를 수정. 교재 결과표의 loss 0.27 은 MSE 규모가 아니므로 정정(실제 MSE 0.01 안팎). batch_size 128 지정, 잠재 차원 8 vs 64 비교 단계 추가. SMOKE 모드는 난수 데이터.
+src: lab_src/ch05_tensorflow/A05-L04_autoencoder.py
+steps:
+- title: 데이터 준비
+  detail: Fashion-MNIST 를 0~1 로 정규화한다. 레이블은 사용하지 않고 `_` 로 버린다.
+- title: Autoencoder 클래스
+  detail: encoder(`Flatten`+`Dense(latent_dim)`)와 decoder(`Dense(784, sigmoid)`+`Reshape`)를 만들고 `call` 에서 연결한다.
+  expected: 출력 shape (N, 28, 28)
+- title: '학습: 입력 = 정답'
+  detail: MSE 손실로 `fit(X_train, X_train)` 한다.
+- title: 재구성 이미지 확인
+  detail: '`model.encoder`, `model.decoder` 를 따로 호출해 잠재 표현과 복원 이미지를 얻고 원본과 나란히 그린다.'
+- title: 잠재 차원에 따른 재구성 오차 비교
+  detail: latent_dim=8 과 64 로 각각 학습해 테스트 MSE 를 비교한다.
+  expected: 8 일 때 오차가 더 크다
+expected_result: 재구성 이미지가 원본과 비슷하고 val_loss(MSE)가 0.03 미만이며 latent_dim 이 작을수록 오차가 크다.
+verify:
+- '`model(X_test[:4]).shape == (4, 28, 28)`'
+- 학습 후 `loss` 가 첫 epoch 보다 감소
+- 정상 모드에서 `val_loss < 0.03`
+- 정상 모드에서 MSE(8) > MSE(64)
+troubleshooting:
+- problem: '`IndentationError`/`AttributeError: ''Autoencoder'' has no attribute ''decoder''`'
+  solution: '`self.encoder`, `self.decoder` 는 모두 `__init__` 안에, `call` 은 클래스 안(메서드 들여쓰기)에 있어야 한다.'
+- problem: '`fit(X_train, y_train)` 으로 학습해 재구성이 엉망'
+  solution: 오토인코더의 정답은 입력 자신이다. `fit(X_train, X_train)` 으로 넣는다.
+extension:
+- 손실을 `binary_crossentropy` 로 바꿔 결과를 비교
+- encoder 출력(2차원 잠재공간)을 산점도로 시각화해 클래스별 분포 보기
+instructor_notes: 총 10분. 오토인코더는 레이블이 필요 없는 '자기지도' 학습이라는 점과 병목이 정보를 압축한다는 점을 5분 설명 후 코딩한다. 용도(차원 축소, 노이즈 제거, 이상 탐지)와 한계(학습 분포 밖 데이터, 흐릿한 복원, 범용 압축기 아님)를 토론한다. 정상 모드 학습은 약 1분이면 끝난다.

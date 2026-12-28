@@ -1,0 +1,45 @@
+id: A06-L01
+chapter: 6
+title: 미니 캡스톤 - 모델 개선·검증·저장
+time_min: 30
+objective: Fashion-MNIST 베이스라인 CNN 에 드롭아웃을 적용해 비교하고, 오분류 분석과 모델 저장·재로딩·예측까지 한 번에 수행한다.
+sources: ["심화 교재 전체 종합 (Ch.1–4: 이미지 분류, 드롭아웃, 모델 저장)"]
+changes: 교재 Practice 를 종합한 신규 캡스톤 실습이다. 모델 저장은 Keras 3 의 `.keras` 형식을 사용한다.
+prerequisites: ["A02 CNN 기본 실습 완료"]
+src: lab_src/ch06_wrapup/A06-L01_capstone.py
+steps:
+  - title: 데이터 준비
+    detail: Fashion-MNIST 를 불러와 0~1 로 정규화하고 채널 축을 추가해 (N, 28, 28, 1) 로 만듭니다.
+    expected: "(60000, 28, 28, 1) (10000, 28, 28, 1) 이 출력된다."
+  - title: 베이스라인 CNN 학습
+    detail: Conv2D-MaxPooling-Flatten-Dense 로 모델을 만드는 `build()` 를 완성하고 드롭아웃 없이 학습합니다.
+    expected: baseline test acc 가 출력된다.
+  - title: 개선 모델(드롭아웃) 학습과 비교
+    detail: 같은 시드로 `build(dropout=0.4)` 모델을 학습해 두 모델의 테스트 정확도를 비교합니다.
+    expected: "baseline 0.xx vs dropout 0.xx 형태로 출력된다."
+  - title: 오분류 분석
+    detail: "`pred != y_test` 로 오분류 인덱스를 구하고 가장 많이 틀린 클래스를 확인합니다."
+    expected: 오분류 개수와 가장 많이 틀린 클래스 이름이 출력된다.
+  - title: 저장 · 재로딩 · 예측
+    detail: ".keras 로 저장하고 `keras.models.load_model` 로 불러와 같은 예측이 나오는지 확인합니다."
+    expected: 저장/로딩 결과 동일 True
+expected_result: 두 모델의 정확도 비교 결과, 오분류 분석, 저장 후 재로딩한 모델의 예측 동일성(True)이 출력되고, 마크다운으로 개선 보고 3줄을 작성한다.
+verify:
+  - X_train shape 의 뒷부분이 (28, 28, 1) 이다
+  - 두 모델의 테스트 정확도가 모두 출력된다 (정식 모드에서 약 0.88 이상)
+  - 오분류 개수와 가장 많이 틀린 클래스가 출력된다
+  - 저장/로딩 결과 동일이 True 이다
+  - 개선 보고 3줄을 작성했다
+troubleshooting:
+  - problem: 정확도가 0.1 근처
+    solution: 정규화(/255)와 채널 축 추가가 되었는지, 라벨과 입력의 순서가 같은지 확인합니다.
+  - problem: "ValueError: Input 0 of layer ... incompatible shape"
+    solution: X 의 shape 가 (N, 28, 28, 1) 인지 `X_train.shape` 로 확인하고 `keras.Input(shape=(28,28,1))` 과 맞춥니다.
+  - problem: 학습이 너무 오래 걸림
+    solution: 학습 샘플 수(subset n)나 epochs 를 줄이고 batch_size 는 64 이상으로 둡니다.
+  - problem: 저장 시 확장자 오류
+    solution: Keras 3 에서는 파일명이 `.keras` 로 끝나야 합니다.
+extension:
+  - Conv2D 블록을 하나 더 추가해 정확도 변화를 비교하기
+  - 혼동 행렬(confusion matrix)을 그려 가장 헷갈리는 두 클래스 찾기
+instructor_notes: 30분 중 학습 2회에 약 10분(4코어 CPU, 에폭당 10~20초)이 소요됩니다. 5 에폭의 짧은 학습에서는 드롭아웃이 정확도를 오히려 낮추거나 차이가 없을 수 있음을 미리 알려 주세요. 이 경우 '개선이 항상 성능 향상을 뜻하지는 않는다'는 점이 학습 포인트입니다. 평가는 코드 완성도, 비교 결과 해석, 보고 3줄의 논리성으로 합니다.

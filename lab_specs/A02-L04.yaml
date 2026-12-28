@@ -1,0 +1,45 @@
+id: A02-L04
+chapter: 2
+title: 컬러 이미지 분류 — CIFAR-10 CNN
+time_min: 35
+objective: 3채널 컬러 이미지(CIFAR-10)를 CNN 으로 분류하며 흑백과의 차이(입력/레이블 shape, 파라미터 수)를 이해하고 학습 곡선·혼동행렬로 결과를 해석한다.
+sources: ["심화 교재 Practice 1-4 컬러 이미지의 분류 (p.56-61)"]
+changes: "교재 목차의 1-5 제목이 '컬러 이미지의 분류' 로 중복 표기되었으나 실제 내용은 '콜백함수 적용' 이다(A02-L05). 교재의 `tf.one_hot(...).numpy()` 는 `keras.utils.to_categorical` 로 단순화했다. 교재 모델(1,022,154 파라미터, lr 1e-4, 100 epoch)은 CPU 시간이 과다하여 구조 확인(summary)만 하고, 학습은 필터를 줄인 경량 모델(32-64-128-128, Dense 128)을 lr 1e-3, 12 epoch 로 수행한다. `input_shape`/`'acc'` 는 Keras 3 방식으로 수정했다."
+prerequisites: ["A02-L02", "A02-L03"]
+src: lab_src/ch02_cnn_basic/A02-L04_cifar10_cnn.py
+steps:
+  - title: 데이터 로딩과 확인
+    detail: "`load_cifar10()` 로 데이터를 불러와 shape 을 확인한다. 이미지는 `(32, 32, 3)`, 레이블은 `(N, 1)` 이라는 점에 주목하고 랜덤 10장을 표시한다."
+    expected: "(50000, 32, 32, 3) (50000, 1) / (10000, 32, 32, 3) (10000, 1)"
+  - title: 전처리
+    detail: "정규화 → 검증 30% 분리 → 레이블 `reshape(-1)` → `to_categorical` 순서로 처리한다."
+    expected: "(35000, 32, 32, 3), 레이블 (35000,) / 원-핫 (35000, 10)"
+  - title: 모델 구조 확인과 경량 모델
+    detail: "`build_model()` 로 교재 모델의 파라미터(1,022,154)와 첫 Conv2D 파라미터(896)를 확인하고, 필터 수를 줄인 경량 모델을 만든다."
+    expected: "교재 모델 1,022,154 / 첫 Conv2D 896 = (3×3×3+1)×32"
+  - title: 컴파일과 학습
+    detail: "Adam(1e-3), `categorical_crossentropy`, 12 epoch, 배치 128 로 학습한다 (CPU 약 3~5분)."
+  - title: 학습 곡선
+    detail: "손실·정확도 곡선을 그리고 마지막 검증 정확도를 확인한다."
+    expected: "검증 정확도 약 0.70~0.78"
+  - title: 예측·지표·혼동행렬
+    detail: "`argmax` 로 예측 클래스를 구하고 정확도/정밀도/재현율/F1 및 seaborn 혼동행렬 heatmap 을 그린다. 가장 많이 혼동되는 클래스 쌍을 찾는다."
+    expected: "cat↔dog 등 유사 클래스 혼동이 큼"
+expected_result: 테스트 정확도 약 0.70~0.78 의 CIFAR-10 CNN 을 학습하고, 혼동행렬에서 cat/dog 같은 유사 클래스 혼동을 해석한다.
+verify:
+  - "`X_train.shape[1:] == (32, 32, 3)` 이고 레이블 `y_train.ndim == 1`"
+  - "`build_model()` 의 총 파라미터가 1,022,154, 첫 Conv2D 파라미터가 896"
+  - "정상 모드에서 테스트 정확도 > 0.65"
+  - "혼동행렬 shape 이 (10, 10) 이고 합계가 10000"
+troubleshooting:
+  - problem: "`categorical_crossentropy` 에서 shape 불일치 오류 `(None, 1)` vs `(None, 10)`"
+    solution: "레이블이 `(N, 1)` 이다. `reshape(-1)` 로 1차원으로 만든 뒤 `to_categorical` 로 원-핫 `(N, 10)` 을 만든다."
+  - problem: "학습이 너무 느리거나 메모리 부족으로 커널이 죽는다"
+    solution: "경량 모델(`filters=(32,64,128,128)`)을 사용하고 배치를 128 로 둔다. 교재 모델은 5배 이상 느리다. 다른 노트북 커널은 종료한다."
+  - problem: "혼동행렬 heatmap 의 축 레이블이 숫자로 나온다"
+    solution: "`xticklabels=class_names, yticklabels=class_names` 를 지정한다. `confusion_matrix(..., labels=range(10))` 로 10x10 을 보장한다."
+extension:
+  - "교재 모델(1,022,154 파라미터)로 3 epoch 만 학습해 경량 모델과 epoch 당 시간·정확도를 비교해 보자."
+  - "`Dropout` 비율을 0 으로 바꿔 과대적합 격차 변화를 관찰해 보자."
+instructor_notes: |
+  학습이 3~5분 걸리므로 시작 직후 흑백 대 컬러의 shape 차이(채널 1 vs 3, 첫 Conv2D 파라미터 160 vs 896)를 정리한다. 레이블이 (N,1) 인 점은 거의 모든 수강생이 한 번 걸리는 함정이다. 정답 확인은 모델 파라미터 1,022,154 와 정확도 70% 이상이다. 토론 질문: "CNN 구조가 같아도 CIFAR-10 이 Fashion-MNIST 보다 어려운 이유는? 정확도를 높이려면 무엇을 해야 하나?"

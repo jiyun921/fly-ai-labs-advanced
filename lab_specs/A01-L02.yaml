@@ -1,0 +1,49 @@
+id: A01-L02
+chapter: 1
+title: 다중 선형회귀 - Auto MPG 연비 예측
+time_min: 25
+objective: 결측치 처리, 데이터 분리, 표준화, 은닉층 2개 모델의 구성·컴파일·학습, 평가와 예측 시각화까지 회귀 문제의 표준 절차를 수행한다.
+sources:
+  - "심화 교재 Practice 1-2 (p.7-14)"
+changes: >-
+  교재의 `auto-mpg.csv` 는 구할 수 없어 seaborn-data 의 `mpg.csv`(동일한 UCI 원본)를 `ann_auto_mpg.csv` 로 변환해 사용한다(컬럼명 `model year`, `car name` 과 origin 1/2/3 은 교재와 동일하게 복원, 398행, horsepower 결측 6건).
+  `input_shape=` 대신 `keras.Input` 을 사용하고, 교재의 `plt.plot([-100, 100], [-100, 100])` 대신 축 범위에 맞춘 y=x 선을 그린다.
+src: lab_src/ch01_ann/A01-L02_multiple_regression_mpg.py
+steps:
+  - title: 데이터 읽기와 결측치 삭제
+    detail: "`ann_auto_mpg.csv` 를 읽고 `info()`, `isna().sum()` 으로 horsepower 결측 6건을 확인한 뒤 TODO 로 `dropna()` 한다."
+    expected: "392행, 결측 0"
+  - title: 분리와 표준화
+    detail: "특성(mpg, car name 제외 7개)과 레이블(mpg)을 분리하고 80/20 으로 나눈다. TODO 로 `StandardScaler` 를 훈련 데이터로만 fit 한다."
+    expected: "(313, 7) (79, 7)"
+  - title: 모델 구성
+    detail: "TODO 로 `Input(7)` → `Dense(64, relu)` → `Dense(64, relu)` → `Dense(1)` 을 구성한다. 출력층에는 활성화 함수를 두지 않는다."
+    expected: "Total params: 4,737"
+  - title: 컴파일과 학습
+    detail: "TODO 로 `loss='mse', optimizer='adam', metrics=['mae','mse']` 로 compile 하고 200 에포크, batch 32, validation_split 0.2 로 학습한다."
+    expected: "history 키: loss, mae, mse, val_loss, val_mae, val_mse"
+  - title: 학습 곡선 함수
+    detail: "`plot_history()` 를 완성된 코드로 실행해 훈련/검증 MAE·MSE 곡선을 본다. 이후 실습에서 재사용한다."
+  - title: 평가·예측·오차 분포
+    detail: "`evaluate` 로 테스트 손실을 계산하고, 예측 대 실제 산점도와 오차 히스토그램을 그린다."
+    expected: "테스트 MAE ≈ 1.8 MPG, MSE ≈ 7"
+expected_result: 테스트 MAE 가 약 1.8 MPG(3 미만) 이고 예측-실제 산점도가 y=x 직선 근처에 모이며 오차 분포가 0 을 중심으로 대칭에 가깝다.
+verify:
+  - "결측 제거 후 shape 는 (392, 9)"
+  - "`X_train_s.shape == (313, 7)`, 표준화된 훈련 데이터의 평균 ≈ 0"
+  - "`model.count_params() == 4737`"
+  - "테스트 MAE < 3.0 (SMOKE 제외)"
+troubleshooting:
+  - problem: "`ValueError: Input contains NaN` 또는 학습 손실이 nan 이 된다"
+    solution: "horsepower 결측이 남아 있다. `dropna()` 를 적용했는지, 이후 분리에서 dropna 된 DataFrame 을 사용했는지 확인한다."
+  - problem: "`KeyError: 'val_mae'` 가 난다"
+    solution: "`fit` 에 `validation_split`(또는 `validation_data`)를 주지 않았거나 compile 의 metrics 에 `mae` 를 넣지 않았다."
+  - problem: "`y_train` 을 넣었는데 shape 경고가 나온다"
+    solution: "Series 대신 `.values` 로 NumPy 배열을 만들고 예측 시에는 `.flatten()` 으로 (N,) 로 맞춘다."
+extension:
+  - "`origin` 을 원-핫 인코딩해 입력 9차원으로 학습하고 MAE 를 비교한다."
+  - "은닉 유닛을 16 으로 줄이거나 128 로 늘려 검증 곡선이 어떻게 달라지는지 본다."
+instructor_notes: >-
+  25분 배분: 전처리 8분, 모델/학습 8분, 곡선·평가 해석 9분. 표준화를 fit 하는 데이터가 훈련용뿐이어야 하는 이유(데이터 누수)를 반드시 질문한다.
+  회귀 출력층은 활성화 함수가 없다는 점과 손실(MSE)/지표(MAE)의 차이를 확인한다.
+  학습 곡선에서 훈련-검증 간격이 벌어지는 시점을 학생들이 직접 찾게 하고 다음 실습의 EarlyStopping 으로 연결한다.

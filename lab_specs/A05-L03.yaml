@@ -1,0 +1,36 @@
+id: A05-L03
+chapter: 5
+title: 유용한 레이어와 모델 저장(.keras)
+time_min: 10
+objective: GlobalAveragePooling2D 와 Conv1D 의 shape 변화를 확인하고, Keras 3 의 `.keras` 형식으로 모델을 저장·복원한다.
+sources:
+- 심화 교재 Practice 1-4 (p.127-128)
+changes: 교재에 없는 모델 저장(`.keras`, `export`)과 서브클래싱 모델의 `register_keras_serializable` 을 추가(Keras 3 변경점 반영). `input_shape=` 대신 `keras.Input` 사용. `plot_model` 은 pydot/Graphviz 가 없으면 `summary()` 로 대체.
+src: lab_src/ch05_tensorflow/A05-L03_layers_and_saving.py
+steps:
+- title: GlobalAveragePooling2D vs Flatten
+  detail: 같은 CNN 에 두 가지 head 를 붙여 출력 shape 와 파라미터 수를 비교한다.
+  expected: GAP 출력 (None, 32), 총 9,601 개
+- title: Conv1D 로 시계열 다루기
+  detail: 입력 `(10, 4)` 에 Conv1D 2개 + MaxPooling1D 를 적용해 각 레이어의 출력 shape 를 확인한다.
+  expected: (None,8,128) → (None,6,64) → (None,3,64)
+- title: 모델 구조 시각화(선택)
+  detail: '`keras.utils.plot_model` 을 시도하고 실패하면 `summary()` 로 대체한다.'
+- title: .keras 로 저장하고 불러오기
+  detail: '`model.save(''x.keras'')` 와 `load_model` 로 복원해 예측이 같은지 비교하고, 서브클래싱 모델은 등록 데코레이터와 `get_config` 로 저장한다.'
+expected_result: GAP 모델 파라미터 9,601, Conv1D 출력 shape 확인, 저장·복원한 모델의 예측이 원본과 일치한다.
+verify:
+- '`m_gap.count_params() == 9_601`'
+- '`conv1d.layers[0].output.shape == (None, 8, 128)`'
+- 복원 모델 예측이 원본과 `assert_allclose` 통과
+- 확장자 없는 `save()` 가 ValueError 가 됨을 확인
+troubleshooting:
+- problem: '`You must install pydot (pip install pydot) for plot_model to work`'
+  solution: pydot 과 Graphviz(`dot`) 가 필요하다. 설치하지 않았다면 `model.summary()` 로 구조를 확인한다.
+- problem: '`TypeError: Could not locate class ''TinyNet''` (load_model)'
+  solution: 서브클래스에 `@keras.saving.register_keras_serializable()` 을 붙이고 `get_config` 를 구현하거나 `custom_objects` 로 클래스를 전달한다.
+- problem: '`Invalid filepath extension for saving`'
+  solution: Keras 3 의 `save()` 는 `.keras`/`.h5` 만 허용한다. SavedModel 이 필요하면 `model.export(경로)`.
+extension:
+- '`model.save_weights(''w.weights.h5'')` 로 가중치만 저장·복원하기'
+instructor_notes: 총 10분. GAP 은 '채널당 평균 1개'라 Dense 입력이 채널 수로 고정되므로 입력 해상도가 달라도 쓸 수 있음을 강조한다. 저장 부분은 TF 2.15 이전 교재/블로그의 `model.save('dir')` 가 Keras 3 에서 오류가 난다는 점을 시연한다. Colab 이나 Codespaces 에서 Graphviz 가 없는 경우가 많으므로 plot_model 실패는 정상으로 안내한다.

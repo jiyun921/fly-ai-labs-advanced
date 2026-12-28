@@ -1,0 +1,33 @@
+id: A05-L02
+chapter: 5
+title: '함수형 API: 다중 입력·다중 출력'
+time_min: 10
+objective: 입력이 둘인 모델과 입력·출력이 모두 둘인 모델을 함수형 API 로 만들고 이름 기반 dict 로 학습한다.
+sources:
+- 심화 교재 Practice 1-2 (p.120-125)
+changes: 교재에 없는 X_train_01/02, y_train 은 시드를 고정한 합성 데이터로 대체. `fit` 의 쉼표 누락, 정의되지 않은 `callbacks_list` 를 수정. 이진 분류 출력의 `linear` 활성화를 `sigmoid` 로 정정. 100 epoch 는 20 epoch 이하로 축소.
+src: lab_src/ch05_tensorflow/A05-L02_multi_io.py
+steps:
+- title: 다중 입력 모델 만들기
+  detail: 두 입력(`x_input` 32, `y_input` 128)을 각각 Dense 로 통과시킨 뒤 `layers.concatenate` 로 합치고 출력 `z_output` 을 만든다.
+- title: 다중 입력 모델 학습
+  detail: '`compile(loss=''mse'', metrics=[''mae''])` 후 입력을 리스트 `[X01, X02]` 로 넘겨 `fit` 한다. `EarlyStopping` 콜백을 사용한다.'
+- title: 다중 입력+다중 출력 모델
+  detail: 결합된 텐서에서 `y_output`(4차원 회귀)과 `z_output`(sigmoid 이진 분류) 두 출력을 만든다.
+- title: 출력별 손실/지표 지정과 dict 학습
+  detail: '`loss`, `metrics` 를 출력 이름 dict 로 지정하고 `fit` 에도 입력·정답을 dict 로 전달한다.'
+  expected: history 키에 `y_output_mse`, `z_output_acc` 가 있다
+expected_result: 입력 2개/출력 2개 모델이 학습되고 `z_output_acc`, `y_output_mse` 가 history 에 기록된다.
+verify:
+- '`len(model.inputs) == 2`, `model.output_shape == (None, 1)`'
+- '`combined.shape[-1] == 8` (4+4)'
+- '`len(multi.outputs) == 2`'
+- history 에 `z_output_acc`, `y_output_mse` 키 존재
+troubleshooting:
+- problem: '`ValueError: ... expected 2 input(s), but got 1`'
+  solution: '다중 입력 모델은 `fit([X01, X02], y)` 처럼 리스트나 `{이름: 배열}` dict 로 입력해야 한다.'
+- problem: dict 로 지정한 loss 가 적용되지 않거나 KeyError
+  solution: dict 의 키는 변수명이 아니라 레이어의 `name=` 값(`y_output`, `z_output`)과 정확히 같아야 한다.
+extension:
+- '`loss_weights={''y_output'': 1.0, ''z_output'': 0.5}` 로 출력별 가중치를 조정해 보기'
+instructor_notes: '총 10분. 서브 모델(`x_model.output`)을 쓰는 교재 방식과 텐서를 직접 잇는 방식이 같음을 보여 준다. 학생들이 자주 틀리는 부분은 출력 이름 dict 키와 sigmoid/BCE 짝이다. 합성 데이터이므로 정확도 수치보다 입출력 구조와 history 키 확인이 핵심이라고 강조한다. 토론: 출력 손실이 둘일 때 총 손실은?'

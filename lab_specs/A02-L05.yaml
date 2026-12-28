@@ -1,0 +1,39 @@
+id: A02-L05
+chapter: 2
+title: ModelCheckpoint 콜백으로 최적 가중치 저장·복원
+time_min: 20
+objective: ModelCheckpoint 콜백으로 검증 손실이 개선될 때마다 가중치를 저장하고, 학습 후 최상 가중치를 복원해 평가한다.
+sources: ["심화 교재 Practice 1-5 콜백함수 적용 (p.62-63)"]
+changes: "Keras 3 에서는 `save_weights_only=True` 일 때 파일명이 `.weights.h5` 로 끝나야 하므로 교재의 `temp/cifar_10.ckpt` 를 `checkpoints/cifar_10.weights.h5` 로 바꿨다. 교재에 없는 `.keras` 전체 모델 저장/로딩을 참고 단계로 추가했다. 교재 목차의 '1-5. 컬러 이미지의 분류' 는 '콜백함수 적용' 이 맞다. 경량 모델과 10 epoch 를 사용한다."
+prerequisites: ["A02-L04"]
+src: lab_src/ch02_cnn_basic/A02-L05_checkpoint.py
+steps:
+  - title: 데이터와 모델 준비
+    detail: "L04 와 같은 CIFAR-10 전처리와 경량 CNN 을 만들고 컴파일한다."
+  - title: 콜백 준비
+    detail: "`ModelCheckpoint(checkpoint_path, save_weights_only=True, save_best_only=True, monitor='val_loss')` 를 만든다. 파일명은 `.weights.h5` 로 끝나야 한다."
+  - title: 콜백을 지정하고 학습
+    detail: "`fit(..., callbacks=[checkpoint])` 로 10 epoch 학습하고, 체크포인트 파일 생성과 val_loss 최소 epoch 를 확인한다 (약 3~4분)."
+    expected: "checkpoints/cifar_10.weights.h5 생성"
+  - title: 최상 가중치 복원과 평가
+    detail: "마지막 epoch 상태의 테스트 성능을 측정한 뒤 `model.load_weights(checkpoint_path)` 로 최상 가중치를 복원하고 다시 평가한다."
+    expected: "복원 모델의 val_loss 가 기록된 최소 val_loss 와 같다"
+  - title: 모델 전체 저장·로딩 (참고)
+    detail: "`model.save('...keras')` 와 `keras.models.load_model()` 로 구조+가중치를 한 번에 저장·복원하고 예측이 같은지 확인한다."
+expected_result: 최소 val_loss 시점의 가중치가 파일로 저장되고 복원되어, 복원 모델의 검증 손실이 학습 기록의 최소값과 일치한다.
+verify:
+  - "`checkpoints/cifar_10.weights.h5` 파일이 생성된다"
+  - "복원 후 `model.evaluate` 의 val_loss 와 `min(history.history['val_loss'])` 의 차이 < 1e-3"
+  - "`load_model` 로 불러온 모델의 예측이 원본과 `np.allclose`"
+troubleshooting:
+  - problem: "`ValueError: The filepath provided must end in .weights.h5`"
+    solution: "Keras 3 에서는 가중치만 저장할 때 `.weights.h5`, 전체 모델은 `.keras` 확장자를 써야 한다. 교재의 `.ckpt` 는 사용할 수 없다."
+  - problem: "`load_weights` 에서 레이어/shape 불일치 오류"
+    solution: "저장 때와 같은 구조의 모델을 `build_model()` 로 만든 뒤 로딩해야 한다. 필터 수나 Dense 크기를 바꿨다면 체크포인트를 다시 만든다."
+  - problem: "체크포인트 파일이 갱신되지 않는다"
+    solution: "`save_best_only=True` 는 val_loss 가 개선될 때만 저장한다. `monitor` 이름이 `history` 키(`val_loss`)와 같은지 확인한다."
+extension:
+  - "파일명에 `{epoch:02d}-{val_loss:.3f}` 를 넣고 `save_best_only=False` 로 epoch 별 파일을 저장해 보자."
+  - "`monitor='val_accuracy', mode='max'` 로 바꿔 저장 시점이 어떻게 달라지는지 비교해 보자."
+instructor_notes: |
+  학습 시간 약 4분 동안 콜백(callback) 개념을 설명한다: "학습 루프의 특정 시점에 호출되는 사용자 함수". Keras 3 의 확장자 규칙은 교재 코드를 그대로 돌리면 바로 오류가 나는 부분이므로 반드시 시연한다. 정답 확인은 복원 모델의 val_loss 가 기록된 최소값과 같은지로 한다. 토론 질문: "가장 좋은 val_loss 의 가중치가 반드시 가장 좋은 테스트 정확도를 보장하는가?"

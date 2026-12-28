@@ -1,0 +1,47 @@
+id: A04-L04
+chapter: 4
+title: 텍스트 전처리 — 토큰화 · 패딩 · 원-핫 · 임베딩
+time_min: 12
+objective: 문장을 정수 시퀀스로 바꾸고 패딩·임베딩하는 전 과정을 Keras 3 의 TextVectorization 으로 실습하고, pre/post 패딩·truncation 과 임베딩 조회표의 동작을 이해한다.
+sources: ["심화 교재 Practice 1-4 텍스트 전처리 — 토큰화·시퀀스 변환·패딩·인코딩·임베딩 레이어 (p.104-105)"]
+changes: |
+  - `keras.preprocessing.text.Tokenizer` 는 Keras 3 에서 제거되어 `layers.TextVectorization` 으로 대체했다(어휘 0번=패딩, 1번=[UNK]; 동일 빈도 단어의 번호 순서는 교재와 다를 수 있다).
+  - `Embedding(input_length=6)` 는 Keras 3 에서 삭제된 인자라 제거했다. `pad_sequences`/`to_categorical` 은 `keras.utils` 로 import 한다.
+  - 교재 설명에 없는 `pad_sequences` 의 truncating(기본 pre: 긴 문장은 앞부분 삭제) 동작과 원-핫의 메모리 한계를 보충했다.
+prerequisites: [A04-L01]
+src: lab_src/ch04_rnn/A04-L04_text_preprocessing.py
+steps:
+  - title: 토큰화와 어휘 사전 만들기
+    detail: "`TextVectorization(max_tokens=100, output_mode='int')` 를 만들고 `adapt(sentences)` 로 어휘를 학습한 뒤 `get_vocabulary()` 를 출력한다."
+    expected: "['', '[UNK]', 'my', 'love', 'dog', ...] 총 12개"
+  - title: 문장을 정수 시퀀스로 변환
+    detail: "레이어를 호출해 정수 배열을 얻고 패딩 0 을 제거해 길이가 다른 리스트로 만든다. 모르는 단어(hamster)가 1 이 되는 것을 확인한다."
+    expected: "길이 [4, 4, 4, 7]"
+  - title: 패딩으로 길이 맞추기
+    detail: "`keras.utils.pad_sequences(sequences, maxlen=6)` 의 기본(pre/pre)과 `padding='post', truncating='post'` 결과를 비교한다."
+    expected: "pre: 앞이 0 으로 채워지고 4번째 문장의 첫 단어가 잘림"
+  - title: 원-핫 인코딩의 한계
+    detail: "`keras.utils.to_categorical(padded, num_classes=len(vocab))` 로 shape 를 확인하고 IMDB 규모의 메모리를 계산한다."
+    expected: "(4, 6, 12), IMDB 원-핫은 약 10 GB"
+  - title: 임베딩 레이어
+    detail: "`Embedding(input_dim=len(vocab), output_dim=3)` 에 패딩된 시퀀스를 넣고 출력 shape 와 가중치 shape 를 확인한다."
+    expected: "출력 (4, 6, 3), 가중치 (12, 3)"
+expected_result: "어휘 12개, 정수 시퀀스, pre/post 패딩 결과, 원-핫 (4, 6, 12), 임베딩 출력 (4, 6, 3) 이 출력된다."
+verify:
+  - "`vocab[0] == ''`, `vocab[1] == '[UNK]'` 이고 어휘 수가 12 이다."
+  - "`padded_pre.shape == (4, 6)` 이고 pre 에서는 앞이, post 에서는 뒤가 0 으로 채워진다."
+  - "`one_hot.shape == (4, 6, 12)`."
+  - "`embedded.shape == (4, 6, 3)` 이고 같은 정수는 같은 벡터로 변환된다."
+troubleshooting:
+  - problem: "`ModuleNotFoundError: No module named 'keras.preprocessing.text'` 또는 Tokenizer 관련 AttributeError"
+    solution: "Keras 3 에서는 `Tokenizer` 가 제거되었다. `layers.TextVectorization` 을 사용한다."
+  - problem: "`TypeError: Embedding.__init__() got an unexpected keyword argument 'input_length'`"
+    solution: "Keras 3 에서 `input_length` 가 삭제되었다. 인자를 빼고 `Embedding(input_dim, output_dim)` 만 쓴다."
+  - problem: "to_categorical 에서 `IndexError` 또는 shape 가 예상과 다르다"
+    solution: "`num_classes` 를 어휘 크기(`len(vocab)`)로 지정하고, 입력이 정수 배열(패딩 완료)인지 확인한다."
+extension:
+  - "`Embedding(..., mask_zero=True)` 로 패딩을 무시하는 마스크가 생성되는지 확인한다."
+  - "`output_sequence_length=6` 옵션으로 `TextVectorization` 만으로 패딩/자르기를 처리해 본다(기본은 뒤쪽 채움)."
+instructor_notes: |
+  12분 실습이므로 Step 1~3 에 7분, 4~5 에 5분을 쓴다. 학습자가 가장 헷갈리는 부분은 (1) 어휘 0번과 1번이 예약되어 있다는 점, (2) `pad_sequences` 가 길면 앞을 자른다는 점이다. 교재 출력과 번호가 달라도(동일 빈도 단어 순서) 오류가 아님을 미리 알려 준다.
+  임베딩은 "정수를 벡터로 바꾸는 학습 가능한 조회표"라는 한 문장으로 정리하고 가중치 shape (어휘×차원)를 직접 보여 준다. 토론 질문: "원-핫과 임베딩의 차이는?", "[UNK] 비율이 높으면 어떤 문제가 생기는가?"

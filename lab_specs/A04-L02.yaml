@@ -1,0 +1,54 @@
+id: A04-L02
+chapter: 4
+title: LSTM 주가 예측 — 단층/다층 LSTM · 기준선 · MAPE
+time_min: 25
+objective: 단층 LSTM 과 다층(return_sequences) LSTM 으로 다음 날 종가를 예측하고, 원래 가격 단위 MAE/MAPE 와 "어제 종가" 기준선으로 올바르게 평가하며 SimpleRNN/GRU/LSTM 의 파라미터 수를 비교한다.
+sources: ["심화 교재 Practice 1-1 주가 예측 모델 — 모델 만들기·학습·학습 곡선·평가·MAPE (p.93-96)", "심화 교재 Practice 1-2 멀티레이어 LSTM — 모델 만들기·Huber 학습·예측·MAPE 비교 (p.97-99)"]
+changes: |
+  - Keras 3: `LSTM(..., input_shape=)` 대신 `keras.Input(shape=(20, 4))`, `from tensorflow.keras...` 대신 `import keras`.
+  - 검증 데이터를 test 가 아닌 val 구간으로 바꾸고 `EarlyStopping(restore_best_weights=True)` 를 사용했다(교재는 시험 데이터로 조기 종료 → 낙관적 평가).
+  - MAPE 는 스케일된 값이 아니라 `inverse_transform` 한 가격으로 계산하고 ×100(%)을 붙였다. 교재의 "MAPE 는 0~100%" 설명은 오류(상한 없음).
+  - 교재의 `plt.plot(y_test[20:])` 는 실제값과 예측값이 20일 어긋나므로 `y_test` 전체와 `y_pred` 를 그린다.
+  - "어제 종가를 그대로 쓰는" 기준선과 SimpleRNN/GRU/LSTM 파라미터 비교를 추가했다. 합성 데이터 사용(A04-L01 참조).
+prerequisites: [A04-L01]
+src: lab_src/ch04_rnn/A04-L02_lstm_stock.py
+steps:
+  - title: 데이터 준비 (A04-L01 파이프라인)
+    detail: "`prepare()` 함수가 시간순 분할, 학습 구간 기준 스케일러, 20일 윈도우를 만든다. 세 구간의 shape 를 확인한다."
+    expected: "(1724, 20, 4) (374, 20, 4) (374, 20, 4)"
+  - title: 단층 LSTM 모델 만들기
+    detail: "`keras.Input(shape=(20, 4))` → `LSTM(64)` → `Dense(16, relu)` → `Dense(1)` 로 Sequential 모델을 만들고 `summary()` 를 확인한다."
+    expected: "총 파라미터 18,721"
+  - title: 학습 (val 로 조기 종료)
+    detail: "`fit_model` 로 학습한다. `validation_data=(X_val, y_val)`, `EarlyStopping(patience=10, restore_best_weights=True)`."
+    expected: "val_loss 가 1e-3 이하로 감소"
+  - title: 가격 단위 평가와 기준선
+    detail: "예측을 `close_scaler.inverse_transform` 으로 원 단위로 되돌려 MAE/MAPE 를 계산하고, 어제 종가 기준선과 비교한다. 실제값/예측값 그래프를 그린다."
+    expected: "단층 LSTM MAPE 약 1.5~2%, 기준선 MAPE 약 1.44%"
+  - title: 다층 LSTM + Huber 손실
+    detail: "`LSTM(64, return_sequences=True)` → `LSTM(128)` 구조에 `Huber()` 손실로 학습하고 단층 모델과 MAPE 를 비교한다."
+    expected: "총 파라미터 118,561, 첫 LSTM 출력 (None, 20, 64)"
+  - title: SimpleRNN · GRU · LSTM 파라미터 비교
+    detail: "같은 입력 (20, 4), 유닛 64 에서 세 층의 `count_params()` 를 비교하고 게이트 수(1/3/4 세트)와 연결 짓는다."
+    expected: "{'SimpleRNN': 4416, 'GRU': 13440, 'LSTM': 17664}"
+expected_result: "단층/다층 LSTM 의 가격 단위 MAE/MAPE 와 기준선 MAPE 가 출력되고, 세 순환층의 파라미터 수 표가 나온다. LSTM 이 기준선을 크게 이기지 못한다는 점을 해석할 수 있다."
+verify:
+  - "`model1.count_params() == 18721`, `model2.count_params() == 118561`."
+  - "`true` 가 `close[test_targets]` 와 일치한다(정답 정렬 확인)."
+  - "단층 LSTM 의 MAPE 가 약 1~3% 범위로 출력된다(정상 학습, 시드에 따라 약간 변동)."
+  - "기준선 MAPE 와 비교해 모델이 더 좋은지/나쁜지 한 문장으로 설명할 수 있다."
+  - "파라미터 표가 SimpleRNN 4,416 / GRU 13,440 / LSTM 17,664 이다."
+troubleshooting:
+  - problem: "`ValueError: Input 0 of layer \"lstm_1\" is incompatible ... expected ndim=3, found ndim=2`"
+    solution: "첫 번째 LSTM 에 `return_sequences=True` 를 빼먹어 마지막 시점만 나온 경우다. 뒤에 순환층이 오면 앞 층에 `return_sequences=True` 를 준다."
+  - problem: "`UserWarning: Do not pass an input_shape/input_dim argument to a layer`"
+    solution: "Keras 3 에서는 `keras.Input(shape=(20, 4))` 를 모델 첫 항목으로 둔다. `input_shape=` 를 레이어 인자로 넘기지 않는다."
+  - problem: "MAPE 가 수십 %로 나온다 / 예측선이 실제와 크게 어긋난다"
+    solution: "스케일된 값이 아닌 가격 단위로 계산했는지, 스케일러를 학습 구간으로만 fit 했는지, 학습이 너무 일찍 멈추지 않았는지(`patience`) 확인한다."
+extension:
+  - "`layers.GRU(64)` 로 단층 모델을 바꿔 MAPE 와 학습 시간을 비교한다."
+  - "`window_size` 를 5 와 60 으로 바꿔 보고 MAPE 변화를 기록한다."
+instructor_notes: |
+  전체 25분: 모델 만들기 5분, 학습 대기 중 MAPE 정의 설명 5분, 평가·기준선 10분, 다층/파라미터 5분. 학습은 Codespaces 기준 모델당 2~3분 걸리므로 두 모델을 동시에 학습 시작해 두고 설명하면 효율적이다.
+  핵심 메시지는 "LSTM 이 어제 종가 복사보다 낫지 않을 수 있다"는 점이다. 합성 주가는 랜덤워크에 가까워 기준선(약 1.44%)을 이기기 어렵고, 이것이 실제 주가 예측의 한계를 보여 준다. 점수가 너무 좋으면 누수를 먼저 의심하게 한다.
+  흔한 실수: 스케일된 값으로 MAPE 계산, `y_test[20:]` 로 그래프를 그려 20일 어긋남, `return_sequences` 누락. 토론 질문: "다층이 항상 더 좋은가?", "기준선이 없다면 이 모델이 좋다고 판단했을까?"

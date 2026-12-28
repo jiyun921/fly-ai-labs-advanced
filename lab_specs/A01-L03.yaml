@@ -1,0 +1,44 @@
+id: A01-L03
+chapter: 1
+title: 이진 분류 - 피마 인디언 당뇨병 예측
+time_min: 25
+objective: 이진 분류의 구성(출력 1 유닛, sigmoid, binary_crossentropy)을 익히고, 0 으로 기록된 숨은 결측치를 훈련 평균으로 대체한 뒤 학습하며 500 에포크 학습 곡선에서 과대적합을 관찰한다.
+sources:
+  - "심화 교재 Practice 1-3 (p.15-21)"
+changes: >-
+  교재의 `diabetes.csv` 대신 jbrownlee/Datasets 의 Pima Indians Diabetes 에 컬럼명을 붙인 `ann_diabetes.csv`(768행)를 사용한다.
+  교재는 테스트 데이터의 0 을 테스트 자신의 평균으로 대체하지만(데이터 누수) 여기서는 훈련 데이터의 평균을 훈련/테스트에 동일하게 적용한다.
+  `Dense(input_dim=8)` 대신 `keras.Input` 을 사용하고, pandas 3 에서 TypeError 가 나는 `.loc` 대입 대신 `replace(0, mean)` 을 쓴다.
+src: lab_src/ch01_ann/A01-L03_binary_classification_diabetes.py
+steps:
+  - title: 데이터와 이상치 확인
+    detail: "`info()`, `isna()` 로 결측이 없음을 확인하고, Glucose·BloodPressure·SkinThickness·Insulin·BMI 의 0 개수와 `Outcome` 분포(500:268)를 `countplot` 으로 본다."
+    expected: "0 의 개수 5, 35, 227, 374, 11"
+  - title: 분할 → 0 값 대체 → 표준화
+    detail: "80/20 으로 분할한 뒤 TODO 로 훈련 데이터의 0 이 아닌 값의 평균을 구해 훈련/테스트의 0 을 대체하고, TODO 로 `StandardScaler` 를 훈련 데이터로 fit 해 train/test 에 transform 한다."
+    expected: "평균 Glucose 121.85, BloodPressure 72.24, SkinThickness 28.60, Insulin 154.33, BMI 32.35 / (614, 8) (154, 8)"
+  - title: 모델 구성과 컴파일
+    detail: "TODO 로 `Input(8)`-`Dense(12,relu)`-`Dense(8,relu)`-`Dense(1,sigmoid)` 를 `build_model()` 로 만들고 `binary_crossentropy`, `adam`, `acc` 로 compile 한다."
+    expected: "Total params: 221"
+  - title: 학습과 학습 곡선
+    detail: "500 에포크, batch 16, validation_split 0.2 로 학습하고 손실/정확도 곡선을 그린다. `val_loss` 가 최저가 되는 에포크를 출력한다."
+    expected: "훈련 acc ≈ 0.89, 검증 acc ≈ 0.74, val_loss 최저는 약 100 에포크 이전"
+expected_result: 훈련 손실은 계속 감소하지만 검증 손실은 초반 최저점 이후 상승하는 과대적합 곡선이 관찰되고, 검증 정확도는 0.74 안팎에서 정체한다.
+verify:
+  - "대체 후 5개 컬럼의 0 개수가 훈련/테스트 모두 0"
+  - "`model.count_params() == 221` 이고 출력 shape 는 (None, 1)"
+  - "마지막 에포크의 val_loss 가 최저 val_loss 보다 큼 (SMOKE 제외)"
+troubleshooting:
+  - problem: "`TypeError: Invalid value '121.84...' for dtype 'int64'` 가 난다"
+    solution: "pandas 3 에서는 int64 열 일부에 float 를 `.loc` 로 대입할 수 없다. `X_train[c] = X_train[c].replace(0, mean)` 처럼 열 전체를 다시 대입한다."
+  - problem: "정확도가 0.65 근처에서 변하지 않는다"
+    solution: "표준화 전 데이터를 넣었거나 sigmoid 대신 활성화 없는 출력층을 사용했는지 확인한다. 클래스 비율(65:35)이 곧 정답 비율이다."
+  - problem: "`binary_crossentropy` 에서 shape 오류가 난다"
+    solution: "레이블 `y` 가 원-핫(N,2)이 아닌 0/1 (N,) 이고 출력층이 `Dense(1, activation='sigmoid')` 인지 확인한다."
+extension:
+  - "0 대체를 중앙값으로 바꾸거나 대체 없이 학습해 검증 정확도를 비교한다."
+  - "은닉층 유닛을 64 로 키워 과대적합이 더 빨리 나타나는지 확인한다."
+instructor_notes: >-
+  25분 배분: 데이터·이상치 8분, 전처리 7분, 모델/학습 10분. isna() 로 안 잡히는 0 값(숨은 결측)과 교재의 테스트 평균 사용이 데이터 누수라는 점을 강조한다.
+  학습 곡선에서 val_loss 가 오르는 지점을 함께 찾고 "왜 500 에포크가 불필요한가?" 로 다음 실습(EarlyStopping)을 연결한다.
+  sigmoid 출력이 확률이라는 점, 유닛 1개인 이유를 질문한다.

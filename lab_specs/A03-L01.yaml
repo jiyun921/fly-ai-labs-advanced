@@ -1,0 +1,49 @@
+id: A03-L01
+chapter: 3
+title: 배치 정규화 CNN 만들기와 학습/추론 동작 차이
+time_min: 15
+objective: Conv → BatchNormalization → ReLU 구조의 CNN 을 만들고, BN 의 파라미터와 학습/추론 모드 차이를 확인한 뒤 BN 유무에 따른 학습 곡선을 비교한다.
+sources: ["심화 교재 Practice 1-6 배치 정규화 (p.64-66)"]
+changes: |
+  교재의 100 epoch 학습(학습 약 2,000초 이상)은 시간상 8 epoch + 학습 데이터 20,000장으로 축소하고, BN 이 없는 같은 구조의 모델과 비교하는 단계를 추가했다.
+  `input_shape=` 인자 대신 `keras.Input`, 원-핫 + `categorical_crossentropy` 대신 정수 라벨 + `sparse_categorical_crossentropy`, 정규화는 `Rescaling(1/255)` 레이어로 바꾸었다.
+  함수명 오타(`build_model_bach_normalization`)를 바로잡고, Conv 의 bias 를 BN 앞에서 끄는(use_bias=False) 관례를 반영했다.
+prerequisites: ["심화 챕터 2 CNN I (Conv2D, MaxPooling2D, Dropout)"]
+src: lab_src/ch03_cnn_advanced/A03-L01_batch_norm.py
+steps:
+  - title: CIFAR-10 데이터 준비
+    detail: "`load_cifar10()` 로 불러온 뒤 `y.ravel()` 로 라벨을 1차원으로 만들고 학습 20,000 / 검증 5,000 / 테스트 5,000 장으로 나눈다."
+    expected: "(20000, 32, 32, 3) (5000, 32, 32, 3) (5000, 32, 32, 3)"
+  - title: BN 이 들어간 CNN 만들기
+    detail: "`build_cnn(use_bn)` 에서 `Conv2D(use_bias=False)` → `BatchNormalization()` → `Activation('relu')` → `MaxPooling2D(2)` 블록 4개를 쌓는다. 첫 BN 레이어 파라미터가 128(32채널 × 4)인지 확인한다."
+    expected: "BN 파라미터 수 128, 학습 변수 gamma/beta, 비학습 변수 moving_mean/moving_variance"
+  - title: 학습 모드와 추론 모드의 차이 관찰
+    detail: "같은 입력을 `bn(x, training=True)` 와 `bn(x, training=False)` 에 넣어 출력의 평균/표준편차를 비교한다. 학습 모드는 미니배치 통계로, 추론 모드는 이동 평균으로 정규화한다."
+    expected: "training=True 는 평균 ≈ 0, 표준편차 ≈ 1 / training=False 는 평균 ≈ 4.8 (이동 평균이 아직 거의 0)"
+  - title: BN 모델과 BN 없는 모델 학습
+    detail: "`compile_and_fit` 으로 BN 모델과 BN 없는 모델을 같은 조건(Adam 1e-3, 8 epoch, batch 128)으로 학습한다."
+  - title: 학습 곡선 비교와 평가
+    detail: "두 모델의 loss/accuracy 곡선을 한 그래프에 그리고 테스트 정확도를 비교한다. train-val 격차를 통해 BN 이 과대적합 '해결책'이 아님을 확인한다."
+    expected: "BN 모델이 대체로 더 빨리 수렴, 테스트 정확도 0.6~0.75"
+expected_result: BN 레이어가 4개 포함된 CNN 요약, BN 학습/추론 출력 차이, 두 모델의 학습 곡선 비교 그래프, BN 모델 테스트 정확도 0.55 초과.
+verify:
+  - "첫 BN 레이어의 `count_params()` 가 128 이다."
+  - "`training=True` 출력의 평균 ≈ 0, 표준편차 ≈ 1 이고 `training=False` 출력은 다르다."
+  - "BN 모델의 Non-trainable params 가 704(= 4개 BN 레이어 × (이동 평균+이동 분산))이다."
+  - "BN 모델 테스트 정확도가 0.55 보다 높다 (정상 모드)."
+troubleshooting:
+  - problem: "BN 모델이 의외로 BN 없는 모델보다 val 정확도가 낮거나 흔들린다."
+    solution: "epoch 가 적을 때 이동 평균이 아직 안정적이지 않아 추론 성능이 흔들릴 수 있다. epoch 를 늘리거나 batch size 를 너무 작게(<32) 잡지 않았는지 확인한다."
+  - problem: "`ValueError: Input 0 of layer ... incompatible` 또는 label shape 오류가 난다."
+    solution: "CIFAR-10 라벨은 (N, 1) 이다. `y.ravel()` 로 (N,) 으로 바꾸고 sparse 손실을 사용한다. 원-핫 라벨이면 `categorical_crossentropy` 를 써야 한다."
+  - problem: "학습이 5분 넘게 걸린다."
+    solution: "`EPOCHS` 를 5 로 줄이거나 학습 샘플 수 `n_tr` 을 10,000 으로 줄인다."
+extension:
+  - "BN 을 활성화 함수 뒤로 옮긴 모델(Conv → ReLU → BN)과 비교해 본다."
+  - "`BatchNormalization(momentum=0.9)` 로 바꿔 추론 모드 출력이 얼마나 빨리 안정되는지 본다."
+  - "BN 모델에 `Dropout` 을 추가했을 때의 train-val 격차를 비교한다."
+instructor_notes: |
+  Step 3 의 training=True/False 출력 차이가 이 실습의 핵심이다. 5분을 넘기지 말고 학습 시작 후 대기 시간에 개념을 다시 설명한다.
+  학습 셀 2개가 각 약 2~3분 걸리므로 BN 모델 학습을 시작해 두고 곡선 비교 단계를 미리 설명하면 좋다.
+  흔한 오해: "BN 은 과대적합 방지 기법" — 교재 결과(train acc 1.0, val 0.70)처럼 오래 학습하면 BN 모델도 과대적합한다. BN 의 주 효과는 학습 안정화/가속이며 규제 효과는 부수적이다.
+  토론 질문: 추론 시 배치 크기가 1 인데 BN 이 어떻게 동작하는가? (이동 평균 사용)

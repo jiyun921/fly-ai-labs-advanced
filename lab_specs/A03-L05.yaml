@@ -1,0 +1,46 @@
+id: A03-L05
+chapter: 3
+title: 이미지 전처리 - 패딩, 자르기, 리사이즈
+time_min: 10
+objective: 패딩, 정사각형 자르기, 중앙 자르기(비율 유지), 리사이즈(warping)를 비교하고 `Resizing` 레이어로 모델 안에 전처리를 넣는 방법을 익힌다.
+sources: ["심화 교재 Practice 1-10 이미지 전처리 (p.81-84)"]
+changes: |
+  교재의 `dog.jpg`(825×800)는 구할 수 없어 scikit-learn 내장 샘플 `china.jpg`(427×640, CC-BY)로 대체했다. 파일 추가 없이 `load_sample_image` 로 불러온다.
+  `keras.preprocessing.image.load_img/img_to_array` 는 구버전 경로여서 `keras.utils.load_img/img_to_array` 로 안내하고, 패딩/자르기는 `tf.image` 대신 `keras.ops.image.pad_images/crop_images`, 리사이즈는 `layers.Resizing` 을 사용했다.
+  교재의 "중앙 자르기(central_crop)가 정사각형으로 자른다"는 설명을 "가로세로 비율을 유지한 채 중앙 비율만큼 남긴다"로 바로잡고, "패딩은 특정 색으로 채운다"를 "0(검정)으로 채운다"로 수정했다.
+prerequisites: ["A03-L02"]
+src: lab_src/ch03_cnn_advanced/A03-L05_image_preprocessing.py
+steps:
+  - title: 이미지 불러오기와 정규화
+    detail: "`load_sample_image('china.jpg')` 를 불러와 float32 로 바꾸고 255 로 나눠 0~1 범위 배열을 만든다."
+    expected: "(427, 640, 3) float32 0.0 1.0"
+  - title: 패딩
+    detail: "`keras.ops.image.pad_images` 로 이미지를 800×800 캔버스 가운데에 두고 바깥을 0 으로 채운다."
+    expected: "(800, 800, 3), 모서리 값 [0, 0, 0]"
+  - title: 정사각형 자르기와 중앙 자르기
+    detail: "짧은 변 기준 가운데 정사각형(427×427)을 슬라이싱으로 자르고, 가운데 50% 를 `crop_images` 로 자른 뒤 두 결과의 모양을 비교한다."
+    expected: "square (427, 427, 3) / 중앙 50% (213, 320, 3)"
+  - title: 리사이즈(warping)와 비율 유지 리사이즈
+    detail: "`Resizing(300, 300)` 으로 왜곡 리사이즈, `crop_to_aspect_ratio=True`, `pad_to_aspect_ratio=True` 로 비율 유지 리사이즈를 만들고 6개 결과를 한 화면에서 비교한다."
+    expected: "세 결과 모두 (300, 300, 3)"
+expected_result: 원본 + 5가지 변환 결과 6개 이미지가 모양(shape)과 함께 표시된다.
+verify:
+  - "패딩 결과가 (800, 800, 3) 이고 모서리 픽셀이 0 이다."
+  - "정사각형 자르기는 (427, 427, 3), 중앙 50% 자르기는 (213, 320, 3) 으로 가로세로 비율이 유지된다."
+  - "`Resizing` 결과 3가지가 모두 (300, 300, 3) 이다."
+  - "warping 결과에서 물체의 모양이 왜곡됨을 육안으로 확인했다."
+troubleshooting:
+  - problem: "`pad_images` 결과가 기대와 달리 한쪽으로 치우친다."
+    solution: "top_padding/left_padding 에 (목표 - 원본) // 2 를 넣었는지 확인한다. 높이와 너비를 서로 바꾸지 않았는지도 점검한다."
+  - problem: "`plt.imshow` 에서 이미지가 하얗게 보인다."
+    solution: "float 이미지는 0~1, uint8 이미지는 0~255 범위여야 한다. 255 로 나눈 배열인지, `astype('uint8')` 로 바꾼 배열인지 확인한다."
+  - problem: "`Resizing` 에 3차원 이미지를 넣었더니 결과 모양이 이상하다."
+    solution: "배치 차원이 있는 (1, H, W, 3) 입력을 쓰고 결과는 `[0]` 으로 꺼낸다."
+extension:
+  - "`layers.CenterCrop(300, 300)` 과 `central_crop` 을 비교한다."
+  - "`keras.utils.load_img(path, target_size=(224,224))` 로 파일 이미지를 직접 불러온다."
+  - "패딩 색을 흰색(1.0)으로 만들어 보는 코드를 작성한다."
+instructor_notes: |
+  짧은 실습이므로 10분 안에 끝낸다. 결과 그림 6개를 나란히 보여 주고 "어떤 방법이 정보 손실/왜곡이 있는가"를 질문한다.
+  교재 정정 두 가지(중앙 자르기는 비율 유지, 패딩은 항상 0)를 확인시킨다. 학습 데이터 크기가 서로 다른 경우 ImageNet 계열 모델 입력 크기에 맞출 때 어떤 방법을 고를지 토론한다.
+  Resizing 레이어를 모델 앞에 넣으면 배포 시 전처리 누락 실수를 막을 수 있다는 점도 강조한다.

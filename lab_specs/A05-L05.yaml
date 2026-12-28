@@ -1,0 +1,36 @@
+id: A05-L05
+chapter: 5
+title: 합성곱 오토인코더로 노이즈 제거
+time_min: 15
+objective: 노이즈를 더한 입력과 깨끗한 정답으로 Denoising 오토인코더를 학습하고 복원 효과를 MSE 로 정량 확인한다.
+sources:
+- 심화 교재 Practice 2-2 (p.133-135)
+changes: 교재 코드의 줄바꿈 `\` 누락과 `decoded_imgs` 를 만들기 전에 그리는 순서 오류를 수정. 노이즈 입력 vs 복원 MSE 정량 비교 추가. 에폭은 5 로 조정.
+src: lab_src/ch05_tensorflow/A05-L05_denoising.py
+steps:
+- title: 데이터 준비와 채널 축 추가
+  detail: '`[..., tf.newaxis]` 로 `(N, 28, 28, 1)` 로 만든다.'
+- title: 노이즈 추가
+  detail: '`tf.random.normal` 에 `noise_factor=0.2` 를 곱해 더하고 `tf.clip_by_value` 로 0~1 로 자른다.'
+- title: Denoise 모델
+  detail: stride=2 Conv2D 두 번(encoder), `Conv2DTranspose` 두 번 + `Conv2D(1, sigmoid)`(decoder)로 구성한다.
+  expected: 잠재 shape (N, 7, 7, 8)
+- title: '학습: 입력은 노이즈, 정답은 깨끗한 이미지'
+  detail: '`fit(X_train_noisy, X_train)` 으로 학습한다.'
+- title: 복원 결과와 정량 평가
+  detail: 복원 이미지를 먼저 계산한 뒤 노이즈 이미지와 나란히 그리고, 원본 대비 MSE 를 비교한다.
+expected_result: 복원 이미지의 원본 대비 MSE 가 노이즈 입력의 MSE 보다 작다.
+verify:
+- '`X_train.shape[1:] == (28, 28, 1)`'
+- 노이즈 이미지 값 범위가 [0, 1]
+- '`encoder` 출력 shape `(2, 7, 7, 8)`'
+- 정상 모드에서 복원 MSE < 노이즈 MSE
+troubleshooting:
+- problem: '`ValueError: ... expected shape=(None, 28, 28, 1), found shape=(None, 28, 28)`'
+  solution: Conv2D 입력에는 채널 축이 필요하다. `X[..., tf.newaxis]` 로 추가한다.
+- problem: '`NameError: decoded_imgs`'
+  solution: 그림을 그리기 전에 `decoded_imgs = model(X_test_noisy).numpy()` 를 먼저 실행한다.
+extension:
+- '`noise_factor` 를 0.5 로 올려 복원 품질 변화 확인'
+- encoder 만 떼어 잠재 표현을 다른 분류 모델의 입력으로 사용해 보기
+instructor_notes: 총 15분. '입력과 정답이 다르다'는 한 가지가 Denoising 의 핵심임을 강조한다. Conv2DTranspose 는 convolution 의 역함수가 아니라 업샘플링을 학습하는 레이어임을 바로잡는다. 정상 모드 학습은 CPU 에서 약 2~3분이니 대기 시간에 한계(학습하지 않은 유형의 노이즈, 디테일 손실)를 토론한다.

@@ -1,0 +1,38 @@
+id: A00-L01
+chapter: 0
+title: 딥러닝 실습 환경 점검
+time_min: 10
+objective: Codespaces 에서 TensorFlow/Keras 버전과 장치를 확인하고 뉴런 1개짜리 모델을 학습해 환경이 정상임을 검증한다.
+sources: ["신규 실습 (교재에는 없음, 환경 준비용)"]
+changes: 교재의 로컬 환경 대신 Codespaces(CPU, TensorFlow 2.22 / Keras 3)에서 실행되도록 환경 점검 실습을 새로 추가했다.
+prerequisites: ["심화 실습 템플릿 저장소로 만든 내 저장소의 Codespace"]
+src: lab_src/ch00_orientation/A00-L01_env_check.py
+steps:
+  - title: 버전과 장치 확인
+    detail: "TensorFlow/Keras 버전을 출력하고 `tf.config.list_physical_devices` 로 CPU 장치가 있는지 assert 합니다."
+    expected: "TensorFlow 2.x 와 Keras 3.x 버전, CPU 장치 목록이 출력된다."
+  - title: 텐서 연산 확인
+    detail: "`tf.matmul` 로 2x2 행렬과 그 전치 행렬을 곱합니다."
+    expected: "[[ 5. 11.] [11. 25.]]"
+  - title: 미니 모델 학습
+    detail: "y=2x+1 데이터를 `Dense(1)` 한 층짜리 Sequential 모델로 학습합니다."
+    expected: "최종 loss 가 0 에 가깝다."
+  - title: 예측 확인
+    detail: x=0.5 의 예측값이 2.0 근처인지 확인합니다.
+    expected: 예측 값이 약 2.0 이다.
+expected_result: 모든 셀이 오류 없이 실행되고 TensorFlow/Keras 버전, 행렬 곱 결과, 학습 loss, 예측값(약 2.0)이 출력된다.
+verify:
+  - TensorFlow 와 Keras 버전이 출력된다
+  - 행렬 곱 결과 b 의 shape 가 (2, 2) 이다
+  - 최종 loss 가 0.01 미만이다
+  - x=0.5 의 예측이 2.0±0.1 이다
+troubleshooting:
+  - problem: ModuleNotFoundError tensorflow
+    solution: 터미널에서 `pip install -r requirements.txt` 를 실행하고 커널을 재시작합니다.
+  - problem: 첫 import 가 매우 느리거나 경고 로그가 많이 나옴
+    solution: 처음 import 시 수십 초가 걸릴 수 있습니다. 경고(oneDNN, CUDA 관련)는 CPU 환경에서 정상입니다.
+  - problem: 예측값이 2.0 에서 멀다
+    solution: 셀을 처음부터 다시 실행하고 `epochs` 값을 확인합니다. 학습률은 0.1 로 유지합니다.
+extension:
+  - 데이터를 y=-3x+4 로 바꿔 학습하고 가중치(model.layers[0].get_weights())를 확인해 보기
+instructor_notes: 10분 안에 끝나야 합니다. TensorFlow 첫 import 가 느려 Step 1 에서 대기가 생기니 그 시간에 심화 과정의 전체 흐름을 설명하세요. 경고 로그는 오류가 아님을 반드시 알려 주세요. Codespace 머신 사양(4코어 권장)이 낮으면 이후 CNN 실습이 느릴 수 있으니 사양을 확인합니다.

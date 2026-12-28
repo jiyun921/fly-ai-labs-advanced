@@ -1,0 +1,39 @@
+id: A05-L06
+chapter: 5
+title: GradientTape 자동 미분과 단순 선형회귀
+time_min: 10
+objective: GradientTape 의 기록·미분 원리를 확인하고 경사 하강법 루프로 직접 선형회귀를 학습한다.
+sources:
+- 심화 교재 Practice 3-1 (p.137-140)
+changes: 교재 학습 코드의 `EPOCHS`/`epochs` 변수명 불일치(NameError)와 500 회 미수렴 문제를 2000 회로 수정. 교재 p.140 의 W=13.19, b=14.01, 예측 79.96 은 학습 결과와 모순이라 90.48 로 정정. 자동 미분 기본(`y=x**2`, `watch`) 단계 추가.
+src: lab_src/ch05_tensorflow/A05-L06_gradienttape_linear.py
+steps:
+- title: 'GradientTape 기본: 기록하고 미분하기'
+  detail: '`y = x**2` 를 tape 안에서 계산하고 `tape.gradient(y, x)` 로 미분값 6.0 을 얻는다. 상수는 `tape.watch` 가 필요함을 확인한다.'
+  expected: dy/dx = 6.0
+- title: 데이터 준비
+  detail: 4개 점 데이터를 만들고 `np.polyfit` 으로 최소제곱 해(W=2.3, b=79)를 미리 구한다.
+- title: 가설과 손실
+  detail: '`W=2.0, b=0.5` 로 시작해 `hypothesis`, MSE `cost` 를 계산한다.'
+  expected: cost = 6408.75
+- title: 경사 하강법 학습 루프
+  detail: tape 로 `W`, `b` 의 gradient 를 구해 `assign_sub` 로 2000 회 갱신한다.
+  expected: W≈2.319, b≈78.885
+- title: 결과 시각화와 예측
+  detail: 회귀선을 그리고 x=5 의 값을 예측한다.
+  expected: 약 90.48
+expected_result: 학습 후 W≈2.32, b≈78.9, x=5 의 예측값 ≈ 90.5 이다.
+verify:
+- '`dy_dx == 6.0`'
+- 초기 cost 가 6408.75
+- '|W−2.3|<0.05, |b−79|<1.0'
+- x=5 예측이 89.5~91.5
+troubleshooting:
+- problem: '`tape.gradient` 가 `None` 을 반환'
+  solution: 변수가 tape 블록 밖에서 계산됐거나 상수 텐서이다. `tf.Variable` 로 만들거나 `tape.watch()` 하고, 미분할 계산을 `with` 블록 안에서 수행한다.
+- problem: 학습이 발산해 cost 가 `nan`/`inf`
+  solution: 학습률이 너무 크다. 이 데이터에서는 0.01 이하로 둔다(0.05 이상은 발산).
+extension:
+- '`learning_rate` 와 `EPOCHS` 를 바꿔 수렴 속도를 비교'
+- '`persistent=True` tape 로 W, b 의 gradient 를 각각 따로 구하기'
+instructor_notes: '총 10분. 먼저 칠판에 `y=x²`, `dy/dx=2x` 를 쓰고 tape 결과 6.0 과 비교해 ''자동 미분 = 기록된 연산에 연쇄 법칙 적용''을 설명한다. 교재의 NameError 와 수렴 부족, p.140 숫자 모순을 직접 실행해 보여 주면 확인 습관 교육이 된다. 토론: 4개 점이면 np.polyfit 이 한 번에 푸는데 왜 반복 학습을 하는가?'
